@@ -196,6 +196,66 @@ a { color: inherit; text-decoration: none; }
 
 .hero-btn:hover { background: var(--ink-soft); }
 
+.hero-btn-green {
+    background: #1f9d6e;
+    border: none;
+    cursor: pointer;
+    font-family: var(--font-body);
+}
+
+.hero-btn-green:hover { background: #188259; }
+
+/* ------------------------------------------------------------------ */
+/* Video modal                                                         */
+/* ------------------------------------------------------------------ */
+
+.video-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    background: rgba(15, 15, 15, 0.75);
+}
+
+.video-modal[hidden] { display: none; }
+
+.video-modal-content {
+    position: relative;
+    width: 100%;
+    max-width: 860px;
+}
+
+.video-modal-frame {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+}
+
+.video-modal-frame iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.video-modal-close {
+    position: absolute;
+    top: -2.5rem;
+    right: 0;
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
 /* ------------------------------------------------------------------ */
 /* Dashboard preview (hero visual)                                     */
 /* ------------------------------------------------------------------ */
