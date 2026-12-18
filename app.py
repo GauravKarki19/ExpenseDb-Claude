@@ -1,6 +1,7 @@
 import os
 import re
 import sqlite3
+from datetime import datetime
 
 from flask import (
     Flask,
@@ -15,7 +16,10 @@ from werkzeug.security import check_password_hash
 
 from database.db import (  # noqa: F401
     create_user,
+    get_category_breakdown,
     get_db,
+    get_expense_summary,
+    get_recent_expenses,
     get_user_by_email,
     get_user_by_id,
     init_db,
@@ -132,6 +136,73 @@ def logout():
     return redirect(url_for("landing"))
 
 
+@app.template_filter("inr")
+def format_inr(amount):
+    return f"₹{amount:,.2f}"
+
+
+@app.template_filter("member_since")
+def format_member_since(created_at):
+    try:
+        return datetime.strptime(created_at, "%Y-%m-%d %H:%M:%S").strftime(
+            "%b %Y"
+        )
+    except (TypeError, ValueError):
+        return "—"
+
+
+# TEMP: hardcoded sample data to preview the profile UI without logging in.
+# Enabled only when SPENDLY_PROFILE_PREVIEW=1 — remove before merging.
+PREVIEW_DATA = {
+    "user": {
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "created_at": "2026-03-14 10:00:00",
+    },
+    "summary": {"total": 18452.75, "count": 12, "top_category": "Shopping"},
+    "breakdown": [
+        {"category": "Shopping", "total": 6899.00, "percent": 37},
+        {"category": "Bills", "total": 4200.00, "percent": 23},
+        {"category": "Food", "total": 3150.50, "percent": 17},
+        {"category": "Entertainment", "total": 2000.00, "percent": 11},
+        {"category": "Transport", "total": 1203.25, "percent": 7},
+        {"category": "Health", "total": 1000.00, "percent": 5},
+    ],
+    "expenses": [
+        {"date": "2026-12-18", "description": "Sneakers", "category": "Shopping", "amount": 3499.00},
+        {"date": "2026-12-16", "description": "Electricity bill", "category": "Bills", "amount": 1800.00},
+        {"date": "2026-12-15", "description": "Dinner out", "category": "Food", "amount": 875.75},
+        {"date": "2026-12-12", "description": "Movie night", "category": "Entertainment", "amount": 600.00},
+        {"date": "2026-12-10", "description": "Metro card recharge", "category": "Transport", "amount": 300.00},
+        {"date": "2026-12-08", "description": "Pharmacy", "category": "Health", "amount": 450.00},
+        {"date": "2026-12-05", "description": None, "category": "Food", "amount": 220.50},
+    ],
+}
+
+
+@app.route("/profile")
+def profile():
+    if os.environ.get("SPENDLY_PROFILE_PREVIEW") == "1":
+        return render_template("profile.html", **PREVIEW_DATA)
+
+    user_id = session.get("user_id")
+    if user_id is None:
+        return redirect(url_for("login"))
+
+    user = get_user_by_id(user_id)
+    if user is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    return render_template(
+        "profile.html",
+        user=user,
+        summary=get_expense_summary(user_id),
+        breakdown=get_category_breakdown(user_id),
+        expenses=get_recent_expenses(user_id),
+    )
+
+
 @app.route("/terms")
 def terms():
     return render_template("terms.html")
@@ -145,11 +216,6 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/profile")
-def profile():
-    return "Profile page — coming in Step 4"
-
 
 @app.route("/expenses/add")
 def add_expense():

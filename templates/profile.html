@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}Profile — Spendly{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="profile-section">
+
+    <header class="profile-header">
+        <div class="profile-avatar" aria-hidden="true">{{ user["name"][:1] | upper }}</div>
+        <div class="profile-identity">
+            <h1 class="profile-name">{{ user["name"] }}</h1>
+            <p class="profile-email">{{ user["email"] }}</p>
+            <p class="profile-since">Member since {{ user["created_at"] | member_since }}</p>
+        </div>
+    </header>
+
+    <div class="profile-stats">
+        <div class="profile-stat">
+            <span class="profile-stat-label">Total spent</span>
+            <span class="profile-stat-value">{{ summary.total | inr }}</span>
+        </div>
+        <div class="profile-stat">
+            <span class="profile-stat-label">Expenses</span>
+            <span class="profile-stat-value">{{ summary.count }}</span>
+        </div>
+        <div class="profile-stat">
+            <span class="profile-stat-label">Top category</span>
+            <span class="profile-stat-value">{{ summary.top_category or "—" }}</span>
+        </div>
+    </div>
+
+    {% if summary.count == 0 %}
+    <div class="profile-card profile-empty">
+        <h2 class="profile-card-title">No expenses yet</h2>
+        <p>Once you record some spending, your totals and category breakdown will show up here.</p>
+    </div>
+    {% else %}
+    <div class="profile-grid">
+        <div class="profile-card">
+            <h2 class="profile-card-title">Spending by category</h2>
+            <ul class="profile-breakdown">
+                {% for item in breakdown %}
+                <li class="profile-breakdown-row">
+                    <div class="profile-breakdown-head">
+                        <span>{{ item.category }}</span>
+                        <span class="profile-num">{{ item.total | inr }} · {{ item.percent }}%</span>
+                    </div>
+                    <div class="profile-track">
+                        <div class="profile-bar" style="width: {{ item.percent }}%"></div>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <div class="profile-card">
+            <h2 class="profile-card-title">Recent expenses</h2>
+            <div class="profile-table-wrap">
+                <table class="profile-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th class="profile-num">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for e in expenses %}
+                        <tr>
+                            <td>{{ e["date"] }}</td>
+                            <td>{{ e["description"] or "—" }}</td>
+                            <td>{{ e["category"] }}</td>
+                            <td class="profile-num">{{ e["amount"] | inr }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+</section>
+{% endblock %}
