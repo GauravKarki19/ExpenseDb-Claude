@@ -138,7 +138,7 @@ def logout():
 
 @app.template_filter("inr")
 def format_inr(amount):
-    return f"₹{amount:,.2f}"
+    return f"₹{(amount or 0):,.2f}"
 
 
 @app.template_filter("member_since")
@@ -151,40 +151,34 @@ def format_member_since(created_at):
         return "—"
 
 
-# TEMP: hardcoded sample data to preview the profile UI without logging in.
-# Enabled only when SPENDLY_PROFILE_PREVIEW=1 — remove before merging.
-PREVIEW_DATA = {
-    "user": {
-        "name": "Aarav Sharma",
-        "email": "aarav@example.com",
-        "created_at": "2026-03-14 10:00:00",
-    },
-    "summary": {"total": 18452.75, "count": 12, "top_category": "Shopping"},
-    "breakdown": [
-        {"category": "Shopping", "total": 6899.00, "percent": 37},
-        {"category": "Bills", "total": 4200.00, "percent": 23},
-        {"category": "Food", "total": 3150.50, "percent": 17},
-        {"category": "Entertainment", "total": 2000.00, "percent": 11},
-        {"category": "Transport", "total": 1203.25, "percent": 7},
-        {"category": "Health", "total": 1000.00, "percent": 5},
-    ],
-    "expenses": [
-        {"date": "2026-12-18", "description": "Sneakers", "category": "Shopping", "amount": 3499.00},
-        {"date": "2026-12-16", "description": "Electricity bill", "category": "Bills", "amount": 1800.00},
-        {"date": "2026-12-15", "description": "Dinner out", "category": "Food", "amount": 875.75},
-        {"date": "2026-12-12", "description": "Movie night", "category": "Entertainment", "amount": 600.00},
-        {"date": "2026-12-10", "description": "Metro card recharge", "category": "Transport", "amount": 300.00},
-        {"date": "2026-12-08", "description": "Pharmacy", "category": "Health", "amount": 450.00},
-        {"date": "2026-12-05", "description": None, "category": "Food", "amount": 220.50},
-    ],
-}
+# === SECTION A: transaction history ===
+def _profile_transactions(user_id):
+    """Return the user's recent expenses, newest first."""
+    return get_recent_expenses(user_id, limit=10)
+# === END SECTION A ===
+
+
+# === SECTION B: summary stats ===
+def _profile_summary(user_id):
+    """Return total, count and top category for the user."""
+    summary = get_expense_summary(user_id) or {}
+    return {
+        "total": summary.get("total") or 0,
+        "count": summary.get("count") or 0,
+        "top_category": summary.get("top_category") or None,
+    }
+# === END SECTION B ===
+
+
+# === SECTION C: category breakdown ===
+def _profile_breakdown(user_id):
+    """Return the user's per-category totals with percentages."""
+    return list(get_category_breakdown(user_id))
+# === END SECTION C ===
 
 
 @app.route("/profile")
 def profile():
-    if os.environ.get("SPENDLY_PROFILE_PREVIEW") == "1":
-        return render_template("profile.html", **PREVIEW_DATA)
-
     user_id = session.get("user_id")
     if user_id is None:
         return redirect(url_for("login"))
@@ -197,9 +191,9 @@ def profile():
     return render_template(
         "profile.html",
         user=user,
-        summary=get_expense_summary(user_id),
-        breakdown=get_category_breakdown(user_id),
-        expenses=get_recent_expenses(user_id),
+        summary=_profile_summary(user_id),
+        breakdown=_profile_breakdown(user_id),
+        expenses=_profile_transactions(user_id),
     )
 
 
