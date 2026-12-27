@@ -1,7 +1,7 @@
 import os
 import re
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from flask import (
     Flask,
@@ -31,6 +31,7 @@ app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-change-me")
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_PASSWORD_LENGTH = 8
+ISO_DATE_PATTERN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 with app.app_context():
     init_db()
@@ -151,17 +152,106 @@ def format_member_since(created_at):
         return "—"
 
 
+# ------------------------------------------------------------------ #
+# Profile date filter                                                 #
+# ------------------------------------------------------------------ #
+
+def _today():
+    return date.today()
+
+
+def _parse_date(raw):
+    """Parse YYYY-MM-DD, returning None for blank input.
+
+    Raises ValueError for anything else.
+    """
+    value = raw.strip()
+    if not value:
+        return None
+    # fromisoformat alone would also accept forms such as 20260101
+    if not ISO_DATE_PATTERN.fullmatch(value):
+        raise ValueError(value)
+    return date.fromisoformat(value)
+
+
+def _parse_date_filter(args):
+    """Return (start_date, end_date, error) from the query parameters."""
+    try:
+        start = _parse_date(args.get("start_date", ""))
+        end = _parse_date(args.get("end_date", ""))
+    except ValueError:
+        return None, None, "Enter dates as YYYY-MM-DD."
+    if start and end and start > end:
+        return None, None, "Start date must be on or before end date."
+    return (
+        start.isoformat() if start else None,
+        end.isoformat() if end else None,
+        None,
+    )
+
+
+def _shift_month(first, months):
+    """Return the first day of the month `months` away from `first`."""
+    year, month = divmod(first.year * 12 + first.month - 1 + months, 12)
+    return date(year, month + 1, 1)
+
+
+def _date_presets(today):
+    """Return (label, start_date, end_date) for each preset."""
+    first = today.replace(day=1)
+    month_end = _shift_month(first, 1) - timedelta(days=1)
+    return [
+        ("All time", None, None),
+        ("This month", first.isoformat(), month_end.isoformat()),
+        (
+            "Last month",
+            _shift_month(first, -1).isoformat(),
+            (first - timedelta(days=1)).isoformat(),
+        ),
+        (
+            "Last 3 months",
+            _shift_month(first, -2).isoformat(),
+            month_end.isoformat(),
+        ),
+    ]
+
+
+def _filter_context(user_id, args, start_date, end_date, count):
+    """Return the template values that drive the filter bar."""
+    presets = [
+        {
+            "label": label,
+            "start_date": start,
+            "end_date": end,
+            "active": (start, end) == (start_date, end_date),
+        }
+        for label, start, end in _date_presets(_today())
+    ]
+    is_filtered = start_date is not None or end_date is not None
+    has_expenses = count > 0 or (
+        is_filtered and _profile_summary(user_id)["count"] > 0
+    )
+    return {
+        "presets": presets,
+        "has_expenses": has_expenses,
+        "start_value": args.get("start_date", "").strip(),
+        "end_value": args.get("end_date", "").strip(),
+    }
+
+
 # === SECTION A: transaction history ===
-def _profile_transactions(user_id):
+def _profile_transactions(user_id, start_date=None, end_date=None):
     """Return the user's recent expenses, newest first."""
-    return get_recent_expenses(user_id, limit=10)
+    return get_recent_expenses(
+        user_id, limit=10, start_date=start_date, end_date=end_date
+    )
 # === END SECTION A ===
 
 
 # === SECTION B: summary stats ===
-def _profile_summary(user_id):
+def _profile_summary(user_id, start_date=None, end_date=None):
     """Return total, count and top category for the user."""
-    summary = get_expense_summary(user_id) or {}
+    summary = get_expense_summary(user_id, start_date, end_date) or {}
     return {
         "total": summary.get("total") or 0,
         "count": summary.get("count") or 0,
@@ -171,9 +261,9 @@ def _profile_summary(user_id):
 
 
 # === SECTION C: category breakdown ===
-def _profile_breakdown(user_id):
+def _profile_breakdown(user_id, start_date=None, end_date=None):
     """Return the user's per-category totals with percentages."""
-    return list(get_category_breakdown(user_id))
+    return list(get_category_breakdown(user_id, start_date, end_date))
 # === END SECTION C ===
 
 
@@ -188,12 +278,19 @@ def profile():
         session.clear()
         return redirect(url_for("login"))
 
+    start_date, end_date, error = _parse_date_filter(request.args)
+    summary = _profile_summary(user_id, start_date, end_date)
+
     return render_template(
         "profile.html",
         user=user,
-        summary=_profile_summary(user_id),
-        breakdown=_profile_breakdown(user_id),
-        expenses=_profile_transactions(user_id),
+        summary=summary,
+        breakdown=_profile_breakdown(user_id, start_date, end_date),
+        expenses=_profile_transactions(user_id, start_date, end_date),
+        error=error,
+        **_filter_context(
+            user_id, request.args, start_date, end_date, summary["count"]
+        ),
     )
 
 

@@ -16,6 +16,13 @@ CATEGORIES = (
     "Other",
 )
 
+# Fixed SQL text; the bounds are always passed as parameters.
+_DATE_RANGE = " AND (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)"
+
+
+def _range_params(user_id, start_date, end_date):
+    return (user_id, start_date, start_date, end_date, end_date)
+
 
 def get_db():
     """Return a SQLite connection with dict-like rows and FK enforcement."""
@@ -94,19 +101,23 @@ def create_user(name, email, password):
         conn.close()
 
 
-def get_expense_summary(user_id):
-    """Return total, count and top category of a user's expenses."""
+def get_expense_summary(user_id, start_date=None, end_date=None):
+    """Return total, count and top category of a user's expenses.
+
+    Optional YYYY-MM-DD bounds are inclusive.
+    """
+    params = _range_params(user_id, start_date, end_date)
     conn = get_db()
     try:
         row = conn.execute(
             "SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS count "
-            "FROM expenses WHERE user_id = ?",
-            (user_id,),
+            "FROM expenses WHERE user_id = ?" + _DATE_RANGE,
+            params,
         ).fetchone()
         top = conn.execute(
-            "SELECT category FROM expenses WHERE user_id = ? "
-            "GROUP BY category ORDER BY SUM(amount) DESC, category LIMIT 1",
-            (user_id,),
+            "SELECT category FROM expenses WHERE user_id = ?" + _DATE_RANGE
+            + " GROUP BY category ORDER BY SUM(amount) DESC, category LIMIT 1",
+            params,
         ).fetchone()
         return {
             "total": row["total"],
@@ -117,45 +128,55 @@ def get_expense_summary(user_id):
         conn.close()
 
 
-def get_category_breakdown(user_id):
+def get_category_breakdown(user_id, start_date=None, end_date=None):
     """Return [{category, total, percent}] ordered by total descending.
 
-    Percentages are whole numbers that sum to 100.
+    Percentages are whole numbers that sum to 100 (largest remainder).
+    Optional YYYY-MM-DD bounds are inclusive.
     """
     conn = get_db()
     try:
         rows = conn.execute(
             "SELECT category, SUM(amount) AS total FROM expenses "
-            "WHERE user_id = ? GROUP BY category "
-            "ORDER BY total DESC, category",
-            (user_id,),
+            "WHERE user_id = ?" + _DATE_RANGE
+            + " GROUP BY category ORDER BY total DESC, category",
+            _range_params(user_id, start_date, end_date),
         ).fetchall()
     finally:
         conn.close()
 
     grand_total = sum(r["total"] for r in rows)
-    breakdown = []
-    assigned = 0
-    for index, r in enumerate(rows):
-        if index == len(rows) - 1:
-            percent = 100 - assigned
-        else:
-            percent = round(r["total"] / grand_total * 100)
-            assigned += percent
-        breakdown.append(
-            {"category": r["category"], "total": r["total"], "percent": percent}
-        )
-    return breakdown
+    if not grand_total:  # nothing to apportion
+        return [
+            {"category": r["category"], "total": r["total"], "percent": 0}
+            for r in rows
+        ]
+    shares = [r["total"] / grand_total * 100 for r in rows]
+    percents = [int(share) for share in shares]
+    by_remainder = sorted(
+        range(len(rows)), key=lambda i: shares[i] - percents[i], reverse=True
+    )
+    for i in by_remainder[: 100 - sum(percents)]:
+        percents[i] += 1
+
+    return [
+        {"category": r["category"], "total": r["total"], "percent": percent}
+        for r, percent in zip(rows, percents)
+    ]
 
 
-def get_recent_expenses(user_id, limit=10):
-    """Return a user's newest expenses first (by date, then id)."""
+def get_recent_expenses(user_id, limit=10, start_date=None, end_date=None):
+    """Return a user's newest expenses first (by date, then id).
+
+    Optional YYYY-MM-DD bounds are inclusive.
+    """
     conn = get_db()
     try:
         return conn.execute(
             "SELECT id, amount, category, date, description FROM expenses "
-            "WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT ?",
-            (user_id, limit),
+            "WHERE user_id = ?" + _DATE_RANGE
+            + " ORDER BY date DESC, id DESC LIMIT ?",
+            _range_params(user_id, start_date, end_date) + (limit,),
         ).fetchall()
     finally:
         conn.close()

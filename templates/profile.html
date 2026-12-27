@@ -18,6 +18,33 @@
         </div>
     </header>
 
+    <div class="profile-filter">
+        {% if error %}
+        <div class="auth-error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <nav class="profile-presets" aria-label="Date range presets">
+            {% for preset in presets %}
+            <a class="profile-preset{% if preset.active %} profile-preset--active{% endif %}"
+               href="{{ url_for('profile', start_date=preset.start_date, end_date=preset.end_date) }}"
+               {% if preset.active %}aria-current="true"{% endif %}>{{ preset.label }}</a>
+            {% endfor %}
+        </nav>
+
+        <form class="profile-filter-form" method="get" action="{{ url_for('profile') }}">
+            <div class="profile-filter-field">
+                <label for="start_date">From</label>
+                <input class="form-input" type="date" id="start_date" name="start_date" value="{{ start_value }}">
+            </div>
+            <div class="profile-filter-field">
+                <label for="end_date">To</label>
+                <input class="form-input" type="date" id="end_date" name="end_date" value="{{ end_value }}">
+            </div>
+            <button class="btn-primary profile-filter-apply" type="submit">Apply</button>
+            <a class="btn-ghost" href="{{ url_for('profile') }}">Clear</a>
+        </form>
+    </div>
+
     <div class="profile-stats">
         <div class="profile-stat">
             <span class="profile-stat-label">Total spent</span>
@@ -33,10 +60,15 @@
         </div>
     </div>
 
-    {% if summary.count == 0 %}
+    {% if not has_expenses %}
     <div class="profile-card profile-empty">
         <h2 class="profile-card-title">No expenses yet</h2>
         <p>Once you record some spending, your totals and category breakdown will show up here.</p>
+    </div>
+    {% elif summary.count == 0 %}
+    <div class="profile-card profile-empty">
+        <h2 class="profile-card-title">No expenses in this range</h2>
+        <p>Try different dates, or <a href="{{ url_for('profile') }}">view all expenses</a>.</p>
     </div>
     {% else %}
     <div class="profile-grid">

@@ -97,7 +97,7 @@ pytest -s
 | `GET /register` | Implemented — renders `register.html` |
 | `GET /login` | Implemented — renders `login.html` |
 | `GET /logout` | Implemented — clears session, redirects to `/` |
-| `GET /profile` | Implemented — renders `profile.html` from live DB data |
+| `GET /profile` | Implemented — renders `profile.html` from live DB data; optional `start_date` / `end_date` (`YYYY-MM-DD`) filter |
 | `GET /expenses/add` | Stub — Step 7 |
 | `GET /expenses/<id>/edit` | Stub — Step 8 |
 | `GET /expenses/<id>/delete` | Stub — Step 9 |
