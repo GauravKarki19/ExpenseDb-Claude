@@ -1,0 +1,140 @@
+/* Analytics "coming soon" card — values taken from the Figma frame 2:43 */
+
+.analytics {
+    display: flex;
+    justify-content: center;
+    padding: 3rem 1rem;
+    font-family: 'Inter', sans-serif;
+}
+
+.analytics-card {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    width: 100%;
+    max-width: 832px;
+    min-height: 456px;
+    padding: 24px;
+    background: #fff;
+    border: 1px solid #dee7df;
+    border-radius: 22px;
+    box-shadow: 0 6px 18px 0 #152e220d;
+}
+
+/* Corner rings: offsets are anchored to their own corner so they hold at any width */
+.analytics-ring {
+    position: absolute;
+    max-width: none;
+    pointer-events: none;
+}
+
+.analytics-ring--bottom-3 { left: -88px; top: 344px; }
+.analytics-ring--bottom-2 { left: -65px; top: 367px; }
+.analytics-ring--bottom-1 { left: -42px; top: 390px; }
+.analytics-ring--top-3 { right: -93px; top: -111px; }
+.analytics-ring--top-2 { right: -67px; top: -85px; }
+.analytics-ring--top-1 { right: -41px; top: -59px; }
+
+.analytics-emblem,
+.analytics-tile,
+.analytics-announcement,
+.analytics-status,
+.analytics-copy,
+.analytics-action,
+.analytics-back {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.analytics-emblem {
+    flex-shrink: 0;
+    justify-content: center;
+    width: 80px;
+    height: 80px;
+    background: #eaf3eb;
+    border: 1px solid #dceadf;
+    border-radius: 23px;
+}
+
+.analytics-tile {
+    justify-content: center;
+    width: 60px;
+    height: 60px;
+    background: #173a2d;
+    border-radius: 17px;
+    filter: drop-shadow(0 4px 4.5px #173a2d33);
+}
+
+.analytics-announcement {
+    flex-direction: column;
+    gap: 12px;
+}
+
+.analytics-status {
+    gap: 7px;
+    padding: 5px 11px;
+    background: #eaf3eb;
+    border-radius: 100px;
+    color: #173a2d;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    letter-spacing: 1.25px;
+}
+
+.analytics-copy {
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+}
+
+.analytics-title {
+    font-family: 'Inter', sans-serif;
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 44px;
+    letter-spacing: -1.4px;
+    color: #182b24;
+}
+
+.analytics-description {
+    max-width: 384px;
+    font-size: 15px;
+    line-height: 24px;
+    color: #50635a;
+}
+
+.analytics-action {
+    flex-direction: column;
+    gap: 9px;
+    text-align: center;
+}
+
+.analytics-back {
+    gap: 8px;
+    padding: 11px 15px;
+    background: #234b3b;
+    border-radius: 9px;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.analytics-back:hover { background: #173a2d; }
+
+.analytics-note {
+    font-size: 12px;
+    line-height: 18px;
+    color: #5d7066;
+}
+
+@media (max-width: 600px) {
+    .analytics { padding: 1.5rem 1rem; }
+    .analytics-title { font-size: 28px; line-height: 36px; }
+}

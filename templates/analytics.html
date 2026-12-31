@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics — Spendly{% endblock %}
+
+{% block head %}
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/analytics.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="analytics">
+    <div class="analytics-card">
+        {% for ring in [
+            ('bottom-3', 208), ('bottom-2', 162), ('bottom-1', 116),
+            ('top-3', 260), ('top-2', 208), ('top-1', 156)
+        ] %}
+        <img class="analytics-ring analytics-ring--{{ ring[0] }}" alt=""
+             width="{{ ring[1] }}" height="{{ ring[1] }}"
+             src="{{ url_for('static', filename='img/analytics/ring-%d.svg' % ring[1]) }}">
+        {% endfor %}
+
+        <div class="analytics-emblem">
+            <div class="analytics-tile">
+                <img src="{{ url_for('static', filename='img/analytics/clock.svg') }}" alt="" width="33" height="33">
+            </div>
+        </div>
+
+        <div class="analytics-announcement">
+            <p class="analytics-status">
+                <img src="{{ url_for('static', filename='img/analytics/status-dot.svg') }}" alt="" width="6" height="6">
+                COMING SOON
+            </p>
+            <div class="analytics-copy">
+                <h1 class="analytics-title">Transaction analytics</h1>
+                <p class="analytics-description">Soon you’ll be able to see where your money goes, break down spending by category, and spot trends over time.</p>
+            </div>
+        </div>
+
+        <div class="analytics-action">
+            <a href="{{ url_for('profile') }}" class="analytics-back">
+                <img src="{{ url_for('static', filename='img/analytics/arrow-left.svg') }}" alt="" width="17" height="17">
+                Back to transactions
+            </a>
+            <p class="analytics-note">You can still view and manage your transactions.</p>
+        </div>
+    </div>
+</section>
+{% endblock %}
