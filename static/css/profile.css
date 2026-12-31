@@ -31,6 +31,11 @@
     border-radius: 50%;
 }
 
+.profile-identity {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .profile-name {
     font-family: var(--font-display);
     font-size: 1.75rem;
@@ -46,6 +51,11 @@
     margin-top: 0.25rem;
     font-size: 0.875rem;
     color: var(--ink-muted);
+}
+
+.profile-add {
+    flex: 0 0 auto;
+    margin-left: auto;
 }
 
 .profile-filter {
@@ -247,6 +257,12 @@
         flex-direction: column;
         text-align: center;
         padding: 1.5rem;
+    }
+
+    .profile-add {
+        align-self: stretch;
+        margin-left: 0;
+        text-align: center;
     }
 
     .profile-stats {

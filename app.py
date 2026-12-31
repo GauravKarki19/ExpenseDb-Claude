@@ -15,6 +15,8 @@ from flask import (
 from werkzeug.security import check_password_hash
 
 from database.db import (  # noqa: F401
+    CATEGORIES,
+    create_expense,
     create_user,
     get_category_breakdown,
     get_db,
@@ -32,6 +34,10 @@ app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-change-me")
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_PASSWORD_LENGTH = 8
 ISO_DATE_PATTERN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+# Plain digits only: rejects signs, exponents, "nan" and "inf"
+AMOUNT_PATTERN = re.compile(r"[0-9]+(\.[0-9]{1,2})?|\.[0-9]{1,2}")
+MAX_AMOUNT = 10_000_000
+MAX_DESCRIPTION_LENGTH = 200
 
 with app.app_context():
     init_db()
@@ -294,6 +300,80 @@ def profile():
     )
 
 
+def validate_expense(amount, category, expense_date, description):
+    """Return an error message for invalid expense input, else None."""
+    if not amount:
+        return "Amount is required."
+    if not AMOUNT_PATTERN.fullmatch(amount):
+        return "Enter the amount as a number with up to 2 decimal places."
+    if float(amount) <= 0:
+        return "Amount must be greater than 0."
+    if float(amount) > MAX_AMOUNT:
+        return "Amount must be at most ₹1,00,00,000."
+    if category not in CATEGORIES:
+        return "Please choose a category."
+    try:
+        parsed = _parse_date(expense_date)
+    except ValueError:
+        return "Enter the date as YYYY-MM-DD."
+    if parsed is None:
+        return "Date is required."
+    if parsed > _today():
+        return "Date cannot be in the future."
+    if len(description) > MAX_DESCRIPTION_LENGTH:
+        return "Description must be 200 characters or fewer."
+    return None
+
+
+def _render_expense_form(**values):
+    """Render the add expense form with the given field values."""
+    return render_template(
+        "add_expense.html",
+        categories=CATEGORIES,
+        today=_today().isoformat(),
+        **values,
+    )
+
+
+@app.route("/expenses/add", methods=["GET", "POST"])
+def add_expense():
+    user_id = session.get("user_id")
+    if user_id is None:
+        return redirect(url_for("login"))
+
+    if get_user_by_id(user_id) is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    if request.method == "GET":
+        return _render_expense_form(expense_date=_today().isoformat())
+
+    amount = request.form.get("amount", "").strip()
+    category = request.form.get("category", "")
+    expense_date = request.form.get("date", "")
+    description = request.form.get("description", "").strip()
+
+    error = validate_expense(amount, category, expense_date, description)
+    if error:
+        return _render_expense_form(
+            error=error,
+            amount=amount,
+            category=category,
+            expense_date=expense_date,
+            description=description,
+        )
+
+    create_expense(
+        user_id,
+        float(amount),
+        category,
+        _parse_date(expense_date).isoformat(),
+        description or None,
+    )
+    flash("Expense added.", "success")
+    return redirect(url_for("profile"))
+
+
 @app.route("/analytics")
 def analytics():
     user_id = session.get("user_id")
@@ -320,11 +400,6 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/expenses/add")
-def add_expense():
-    return "Add expense — coming in Step 7"
-
 
 @app.route("/expenses/<int:id>/edit")
 def edit_expense(id):
